@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SolarFlow Pro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Cabinet+Grotesk:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#06080b; --surface:#0b0f14; --card:#0f1519; --card2:#131b22;
+  --border:#1a2636; --border2:#243040;
+  --cyan:#00e5ff; --amber:#ffab00; --green:#00e676; --red:#ff1744; --violet:#7c4dff;
+  --text:#ddeaf5; --muted:#3d5a70; --muted2:#5a7a90;
+  --glow-cyan:0 0 30px rgba(0,229,255,0.12);
+  --glow-amber:0 0 30px rgba(255,171,0,0.12);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;min-height:100vh;overflow-x:hidden;}
+
+/* NOISE OVERLAY */
+body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:1000;opacity:0.4;}
+
+/* AMBIENT */
+.ambient{position:fixed;inset:0;pointer-events:none;z-index:0;}
+.ambient-1{position:absolute;top:-20%;left:-10%;width:60%;height:60%;background:radial-gradient(ellipse,rgba(0,229,255,0.04) 0%,transparent 65%);}
+.ambient-2{position:absolute;bottom:-20%;right:-10%;width:50%;height:50%;background:radial-gradient(ellipse,rgba(255,171,0,0.04) 0%,transparent 65%);}
+
+/* LOADING */
+#loader{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;}
+.loader-ring{width:60px;height:60px;border:2px solid var(--border);border-top-color:var(--cyan);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:20px;}
+.loader-text{font-family:'Cabinet Grotesk',sans-serif;font-size:1.1rem;font-weight:700;color:var(--cyan);letter-spacing:2px;}
+.loader-sub{font-size:0.65rem;color:var(--muted);margin-top:6px;letter-spacing:1px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:20px 36px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;background:rgba(6,8,11,0.92);backdrop-filter:blur(20px);}
+.logo{display:flex;align-items:center;gap:14px;}
+.logo-mark{width:42px;height:42px;background:linear-gradient(135deg,var(--cyan),var(--amber));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:var(--glow-cyan);}
+.logo-name{font-family:'Cabinet Grotesk',sans-serif;font-weight:900;font-size:1.5rem;letter-spacing:-1px;}
+.logo-name span{color:var(--cyan);}
+.logo-tag{font-size:0.6rem;color:var(--muted);letter-spacing:3px;text-transform:uppercase;margin-top:2px;}
+.header-right{display:flex;align-items:center;gap:14px;}
+.live-badge{display:flex;align-items:center;gap:7px;background:rgba(0,230,118,0.08);border:1px solid rgba(0,230,118,0.2);border-radius:20px;padding:6px 14px;font-size:0.68rem;color:var(--green);}
+.live-dot{width:6px;height:6px;background:var(--green);border-radius:50%;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.hdr-btn{background:var(--card);border:1px solid var(--border);color:var(--muted2);border-radius:8px;padding:8px 16px;font-family:'Space Mono',monospace;font-size:0.7rem;cursor:pointer;transition:all .2s;}
+.hdr-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+.notify-btn{position:relative;}
+.notify-dot{position:absolute;top:-3px;right:-3px;width:8px;height:8px;background:var(--red);border-radius:50%;display:none;}
+
+/* CONFIG BAR */
+.config-bar{display:flex;align-items:center;gap:12px;padding:10px 36px;background:var(--surface);border-bottom:1px solid var(--border);font-size:0.7rem;flex-wrap:wrap;}
+.cfg-group{display:flex;align-items:center;gap:8px;}
+.cfg-label{color:var(--muted);white-space:nowrap;}
+.cfg-input{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 10px;font-family:'Space Mono',monospace;font-size:0.68rem;width:110px;}
+.cfg-input:focus{outline:none;border-color:var(--cyan);}
+.cfg-btn{background:var(--cyan);color:var(--bg);border:none;border-radius:6px;padding:5px 14px;font-family:'Space Mono',monospace;font-size:0.68rem;cursor:pointer;font-weight:700;white-space:nowrap;}
+.cfg-divider{width:1px;height:20px;background:var(--border);}
+
+/* TABS */
+.tabs{display:flex;gap:0;padding:0 36px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:65px;z-index:99;backdrop-filter:blur(20px);}
+.tab{padding:14px 22px;font-size:0.72rem;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;letter-spacing:0.5px;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--cyan);border-bottom-color:var(--cyan);}
+
+/* PAGES */
+.page{display:none;padding:28px 36px;position:relative;z-index:1;}
+.page.active{display:block;}
+
+/* SECTION TITLE */
+.section-title{font-family:'Cabinet Grotesk',sans-serif;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:3px;color:var(--muted2);margin-bottom:20px;display:flex;align-items:center;gap:10px;}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:24px;}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;position:relative;overflow:hidden;transition:all .3s;cursor:default;}
+.kpi:hover{border-color:var(--border2);transform:translateY(-2px);}
+.kpi-accent{position:absolute;top:0;left:0;right:0;height:2px;background:var(--c,var(--cyan));}
+.kpi-icon{font-size:1.3rem;margin-bottom:8px;}
+.kpi-label{font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-bottom:6px;}
+.kpi-val{font-family:'Cabinet Grotesk',sans-serif;font-size:1.7rem;font-weight:900;color:var(--c,var(--cyan));line-height:1;}
+.kpi-unit{font-size:0.65rem;color:var(--muted);margin-left:3px;}
+.kpi-sub{font-size:0.62rem;color:var(--muted2);margin-top:5px;}
+
+/* CHART CARDS */
+.chart-grid-2{display:grid;grid-template-columns:3fr 2fr;gap:16px;margin-bottom:24px;}
+.chart-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:24px;}
+.chart-grid-equal{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;}
+.card-head{margin-bottom:16px;}
+.card-title{font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:0.85rem;color:var(--text);margin-bottom:3px;}
+.card-desc{font-size:0.62rem;color:var(--muted);letter-spacing:0.5px;}
+.chart-wrap{position:relative;}
+.chart-wrap canvas{max-height:200px;}
+
+/* PRICE TABLE */
+.price-table{width:100%;border-collapse:collapse;font-size:0.72rem;}
+.price-table th{text-align:left;color:var(--muted);font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;padding:6px 10px;border-bottom:1px solid var(--border);}
+.price-table td{padding:9px 10px;border-bottom:1px solid rgba(26,38,54,0.6);}
+.price-table tr:hover td{background:rgba(0,229,255,0.03);}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:0.62rem;font-weight:700;}
+.b-green{background:rgba(0,230,118,0.12);color:var(--green);}
+.b-amber{background:rgba(255,171,0,0.12);color:var(--amber);}
+.b-red{background:rgba(255,23,68,0.12);color:var(--red);}
+.b-cyan{background:rgba(0,229,255,0.1);color:var(--cyan);}
+.rec-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;font-size:0.6rem;}
+
+/* PROGRESS */
+.prog-row{margin-bottom:14px;}
+.prog-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;}
+.prog-label{font-size:0.68rem;color:var(--muted2);}
+.prog-val{font-family:'Cabinet Grotesk',sans-serif;font-weight:700;font-size:0.8rem;}
+.prog-bar{height:5px;background:var(--border);border-radius:3px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:3px;transition:width 1.2s cubic-bezier(.4,0,.2,1);}
+
+/* AI PANEL */
+.ai-wrap{background:linear-gradient(135deg,rgba(0,229,255,0.05),rgba(124,77,255,0.04));border:1px solid rgba(0,229,255,0.15);border-radius:14px;padding:24px;margin-bottom:24px;}
+.ai-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:gap;}
+.ai-info{display:flex;align-items:center;gap:12px;}
+.ai-orb{width:38px;height:38px;border-radius:50%;background:conic-gradient(var(--cyan),var(--violet),var(--cyan));display:flex;align-items:center;justify-content:center;font-size:16px;animation:rotate 8s linear infinite;}
+@keyframes rotate{to{transform:rotate(360deg);}}
+.ai-chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;}
+.ai-chip{padding:5px 13px;border-radius:20px;font-size:0.65rem;border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .2s;background:transparent;font-family:'Space Mono',monospace;}
+.ai-chip:hover,.ai-chip.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,0.07);}
+#ai-output{font-size:0.76rem;line-height:1.9;color:#99b8cc;min-height:80px;}
+.ai-spin{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:0.72rem;}
+.spin-ring{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--cyan);border-radius:50%;animation:spin .7s linear infinite;}
+
+/* WINTER MODULE */
+.winter-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;}
+.month-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;transition:all .2s;}
+.month-card:hover{border-color:var(--border2);}
+.month-name{font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:0.9rem;margin-bottom:10px;}
+.month-stat{display:flex;justify-content:space-between;font-size:0.68rem;margin-bottom:5px;}
+.month-stat-label{color:var(--muted);}
+.month-bar{height:3px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden;}
+.month-bar-fill{height:100%;border-radius:2px;}
+.alert-box{background:rgba(255,171,0,0.07);border:1px solid rgba(255,171,0,0.2);border-radius:10px;padding:14px 16px;display:flex;gap:12px;margin-bottom:12px;}
+.alert-icon{font-size:1.2rem;flex-shrink:0;}
+.alert-text{font-size:0.72rem;line-height:1.7;color:#c8a84a;}
+
+/* HISTORY */
+.hist-input-row{display:flex;gap:10px;align-items:center;margin-bottom:20px;flex-wrap:wrap;}
+.hist-input{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 14px;font-family:'Space Mono',monospace;font-size:0.7rem;width:140px;}
+.hist-input:focus{outline:none;border-color:var(--cyan);}
+.hist-btn{background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 16px;font-family:'Space Mono',monospace;font-size:0.7rem;cursor:pointer;transition:all .2s;}
+.hist-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+.hist-btn.primary{background:var(--cyan);color:var(--bg);border-color:var(--cyan);font-weight:700;}
+
+/* ECONOMICS */
+.econ-big{font-family:'Cabinet Grotesk',sans-serif;font-size:3rem;font-weight:900;line-height:1;margin-bottom:6px;}
+.amort-bar{height:28px;background:var(--border);border-radius:6px;overflow:hidden;margin:12px 0;position:relative;}
+.amort-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:6px;transition:width 1.5s ease;}
+.amort-label{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:0.65rem;color:var(--bg);font-weight:700;}
+
+/* NOTIFICATIONS */
+.notif-list{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;}
+.notif-item{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:14px;}
+.notif-item.unread{border-color:rgba(0,229,255,0.2);background:rgba(0,229,255,0.03);}
+.notif-ico{font-size:1.2rem;flex-shrink:0;}
+.notif-body{flex:1;}
+.notif-title{font-size:0.75rem;font-weight:700;margin-bottom:3px;}
+.notif-time{font-size:0.62rem;color:var(--muted);}
+.notif-badge{font-size:0.6rem;padding:2px 8px;border-radius:10px;}
+.notif-setting{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border);}
+.notif-setting:last-child{border:none;}
+.ns-info{}
+.ns-title{font-size:0.75rem;margin-bottom:2px;}
+.ns-desc{font-size:0.62rem;color:var(--muted);}
+.toggle{width:40px;height:22px;background:var(--border);border-radius:11px;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;}
+.toggle.on{background:var(--cyan);}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;background:white;border-radius:50%;transition:transform .2s;}
+.toggle.on::after{transform:translateX(18px);}
+
+/* TIBBER */
+.tibber-card{background:linear-gradient(135deg,rgba(0,229,255,0.06),rgba(124,77,255,0.04));border:1px solid rgba(0,229,255,0.2);border-radius:14px;padding:22px;margin-bottom:20px;}
+.tibber-logo{font-family:'Cabinet Grotesk',sans-serif;font-weight:900;font-size:1.2rem;color:var(--cyan);margin-bottom:6px;}
+.tibber-desc{font-size:0.68rem;color:var(--muted);line-height:1.7;margin-bottom:14px;}
+.tibber-input-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.tibber-token-input{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 14px;font-family:'Space Mono',monospace;font-size:0.68rem;flex:1;min-width:200px;}
+.tibber-token-input:focus{outline:none;border-color:var(--cyan);}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+/* RESPONSIVE */
+@media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(3,1fr);}.chart-grid-2,.chart-grid-3{grid-template-columns:1fr;}}
+@media(max-width:768px){.kpi-grid{grid-template-columns:1fr 1fr;}.tabs{overflow-x:auto;}.chart-grid-equal,.winter-grid{grid-template-columns:1fr;}header,.page,.config-bar,.tabs{padding-left:16px;padding-right:16px;}}
+
+/* ANIMATIONS */
+.fade-in{animation:fadeIn .4s ease both;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+.card,.kpi{animation:fadeIn .4s ease both;}
+</style>
+</head>
+<body>
+
+<div class="ambient"><div class="ambient-1"></div><div class="ambient-2"></div></div>
+
+<div id="loader">
+  <div class="loader-ring"></div>
+  <div class="loader-text">SOLARFLOW PRO</div>
+  <div class="loader-sub">Wetter · Marktpreise · Prognosen laden …</div>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">⚡</div>
+    <div>
+      <div class="logo-name">Solar<span>Flow</span> Pro</div>
+      <div class="logo-tag">Energie Intelligence Dashboard</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>Live</div>
+    <button class="hdr-btn notify-btn" onclick="switchTab('notifications')" id="notify-btn">🔔 Alerts<div class="notify-dot" id="notify-dot"></div></button>
+    <button class="hdr-btn" onclick="loadAll()">↺ Refresh</button>
+  </div>
+</header>
+
+<div class="config-bar">
+  <div class="cfg-group"><span class="cfg-label">📍 Lat</span><input class="cfg-input" id="cfg-lat" value="48.1351" style="width:90px;"></div>
+  <div class="cfg-group"><span class="cfg-label">Lon</span><input class="cfg-input" id="cfg-lon" value="11.5820" style="width:90px;"></div>
+  <div class="cfg-divider"></div>
+  <div class="cfg-group"><span class="cfg-label">Einspeisevergütung</span><input class="cfg-input" id="cfg-feed" value="8.1" style="width:70px;"><span class="cfg-label">ct/kWh</span></div>
+  <div class="cfg-group"><span class="cfg-label">Anschaffung</span><input class="cfg-input" id="cfg-cost" value="28000" style="width:90px;"><span class="cfg-label">€</span></div>
+  <div class="cfg-group"><span class="cfg-label">Inbetriebnahme</span><input class="cfg-input" id="cfg-since" value="2024-01" style="width:100px;"></div>
+  <div class="cfg-divider"></div>
+  <button class="cfg-btn" onclick="applyConfig()">✓ Anwenden</button>
+  <button class="cfg-btn" style="background:transparent;color:var(--muted);border:1px solid var(--border);" onclick="useGPS()">GPS</button>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('overview')">📊 Übersicht</div>
+  <div class="tab" onclick="switchTab('market')">💹 Markt & Tibber</div>
+  <div class="tab" onclick="switchTab('winter')">❄️ Winterplanung</div>
+  <div class="tab" onclick="switchTab('history')">📅 Historie</div>
+  <div class="tab" onclick="switchTab('economics')">💰 Wirtschaftlichkeit</div>
+  <div class="tab" onclick="switchTab('ai')">🤖 KI-Berater</div>
+  <div class="tab" onclick="switchTab('notifications')">🔔 Benachrichtigungen</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PAGE: OVERVIEW -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="page active" id="page-overview">
+
+  <div class="kpi-grid">
+    <div class="kpi" style="--c:var(--amber)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">☀️</div>
+      <div class="kpi-label">Solar heute</div>
+      <div><span class="kpi-val" id="kpi-today">—</span><span class="kpi-unit">kWh</span></div>
+      <div class="kpi-sub" id="kpi-today-sub">Prognose</div>
+    </div>
+    <div class="kpi" style="--c:var(--green)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">📅</div>
+      <div class="kpi-label">7-Tage Solar</div>
+      <div><span class="kpi-val" id="kpi-week">—</span><span class="kpi-unit">kWh</span></div>
+      <div class="kpi-sub" id="kpi-week-sub">Prognose</div>
+    </div>
+    <div class="kpi" style="--c:var(--cyan)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">🔋</div>
+      <div class="kpi-label">Empf. Zukauf</div>
+      <div><span class="kpi-val" id="kpi-buy">—</span><span class="kpi-unit">kWh</span></div>
+      <div class="kpi-sub" id="kpi-buy-sub">heute</div>
+    </div>
+    <div class="kpi" style="--c:var(--violet)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">⚡</div>
+      <div class="kpi-label">Spotpreis jetzt</div>
+      <div><span class="kpi-val" id="kpi-price">—</span><span class="kpi-unit">ct/kWh</span></div>
+      <div class="kpi-sub" id="kpi-price-sub">Tibber/EPEX DE</div>
+    </div>
+    <div class="kpi" style="--c:var(--green)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">🌱</div>
+      <div class="kpi-label">CO₂ Netzstrom</div>
+      <div><span class="kpi-val" id="kpi-co2">—</span><span class="kpi-unit">g/kWh</span></div>
+      <div class="kpi-sub" id="kpi-co2-sub">Deutschland Ø</div>
+    </div>
+  </div>
+
+  <div class="chart-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">7-Tage PV-Produktionsprognose</div>
+        <div class="card-desc">Geschätzte Produktion (18 kWp Ost-West) vs. täglicher Gesamtverbrauch</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-solar"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Energiebilanz (Jahr)</div>
+        <div class="card-desc">Verbrauchsstruktur & PV-Deckung</div>
+      </div>
+      <div style="margin-top:8px;">
+        <div class="prog-row">
+          <div class="prog-top"><span class="prog-label">🏠 Haushalt</span><span class="prog-val" style="color:var(--cyan)">4.000 kWh</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:42%;background:var(--cyan);"></div></div>
+        </div>
+        <div class="prog-row">
+          <div class="prog-top"><span class="prog-label">🌡️ Wärmepumpe</span><span class="prog-val" style="color:var(--amber)">3.500 kWh</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:37%;background:var(--amber);"></div></div>
+        </div>
+        <div class="prog-row">
+          <div class="prog-top"><span class="prog-label">🚗 E-Auto</span><span class="prog-val" style="color:var(--green)">2.000 kWh</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:21%;background:var(--green);"></div></div>
+        </div>
+        <div class="prog-row" style="margin-top:20px;">
+          <div class="prog-top"><span class="prog-label">☀️ PV-Jahresertrag (Schätzung)</span><span class="prog-val" style="color:var(--amber)" id="annual-est">— kWh</span></div>
+          <div class="prog-bar" style="height:8px;"><div class="prog-fill" id="annual-bar" style="width:0%;background:linear-gradient(90deg,var(--amber),var(--green));"></div></div>
+        </div>
+        <div style="font-size:0.65rem;color:var(--muted);margin-top:6px;" id="annual-coverage">Eigenverbrauchsdeckung wird berechnet …</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Einspeisung vs. Eigenverbrauch</div>
+  <div class="chart-grid-equal">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Einspeisung vs. Eigenverbrauch</div>
+        <div class="card-desc">Täglich — Vergütung <span id="feed-rate-display">8,1</span> ct/kWh</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-feed"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Wetterbericht 7 Tage</div>
+        <div class="card-desc">Bewölkung & Temperaturverlauf</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-weather"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PAGE: MARKET & TIBBER -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="page" id="page-market">
+
+  <div class="tibber-card">
+    <div class="tibber-logo">⚡ Tibber API</div>
+    <div class="tibber-desc">Verbinde dein Tibber-Konto für echte Echtzeit-Preise. Tibber Access Token unter app.tibber.com → Entwickler → API-Token.</div>
+    <div class="tibber-input-row">
+      <input class="tibber-token-input" id="tibber-token" type="password" placeholder="dein-tibber-access-token …">
+      <button class="cfg-btn" onclick="loadTibber()">Verbinden</button>
+      <span id="tibber-status" style="font-size:0.68rem;color:var(--muted);">nicht verbunden</span>
+    </div>
+  </div>
+
+  <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);">
+    <div class="kpi" style="--c:var(--green)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">📉</div>
+      <div class="kpi-label">Tagesmin.</div>
+      <div><span class="kpi-val" id="price-min">—</span><span class="kpi-unit">ct</span></div>
+      <div class="kpi-sub" id="price-min-time">heute</div>
+    </div>
+    <div class="kpi" style="--c:var(--red)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">📈</div>
+      <div class="kpi-label">Tagesmax.</div>
+      <div><span class="kpi-val" id="price-max">—</span><span class="kpi-unit">ct</span></div>
+      <div class="kpi-sub" id="price-max-time">heute</div>
+    </div>
+    <div class="kpi" style="--c:var(--amber)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">〰️</div>
+      <div class="kpi-label">Ø Tagespreis</div>
+      <div><span class="kpi-val" id="price-avg">—</span><span class="kpi-unit">ct</span></div>
+      <div class="kpi-sub">Tagesdurchschnitt</div>
+    </div>
+    <div class="kpi" style="--c:var(--cyan)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">💡</div>
+      <div class="kpi-label">Günstige Stunden</div>
+      <div><span class="kpi-val" id="price-cheap-h">—</span><span class="kpi-unit">h</span></div>
+      <div class="kpi-sub">unter 10 ct/kWh</div>
+    </div>
+  </div>
+
+  <div class="chart-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Stündliche Spotpreise — Heute</div>
+        <div class="card-desc">🟢 &lt;8ct günstig · 🟡 8–20ct mittel · 🔴 &gt;20ct teuer</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-prices-hourly" style="max-height:220px;"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Optimale Ladefenster</div>
+        <div class="card-desc">Top-8 günstigste Stunden — sortiert nach Preis</div>
+      </div>
+      <div style="overflow-y:auto;max-height:240px;">
+        <table class="price-table" id="load-windows-table">
+          <thead><tr><th>Zeit</th><th>Preis</th><th>Bewertung</th><th>Aktion</th></tr></thead>
+          <tbody id="load-windows-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px;">
+    <div class="card-head">
+      <div class="card-title">Preisprognose vs. Einspeisevergütung</div>
+      <div class="card-desc">Wann lohnt Eigenverbrauch mehr als Einspeisung?</div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart-feed-vs-spot" style="max-height:160px;"></canvas></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PAGE: WINTERPLANUNG -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="page" id="page-winter">
+
+  <div class="alert-box">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-text" id="winter-alert-text">Winter-Analyse wird geladen …</div>
+  </div>
+
+  <div class="section-title">Monatliche Produktions- & Heizprognose</div>
+  <div class="chart-grid-equal" style="margin-bottom:24px;">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Jahresverlauf PV-Produktion</div>
+        <div class="card-desc">Monatliche Schätzung (18 kWp Ost-West, München Ø)</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-annual-pv" style="max-height:200px;"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Heizwärmebedarf vs. PV-Ertrag</div>
+        <div class="card-desc">Wärmepumpen-Strombedarf nach Monat (COP 3,5)</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-heat-vs-pv" style="max-height:200px;"></canvas></div>
+    </div>
+  </div>
+
+  <div class="section-title">Heizperioden-Monatsübersicht</div>
+  <div class="winter-grid" id="winter-months-grid"></div>
+
+  <div class="section-title">Speicher-Ladestrategie Winter</div>
+  <div class="card" style="margin-bottom:24px;">
+    <div class="card-head">
+      <div class="card-title">Empfohlene Ladezeiten — Wärmepumpe Nacht-Puffer</div>
+      <div class="card-desc">Speicher am Abend befüllen für nächtlichen WP-Betrieb bei günstigen Preisen</div>
+    </div>
+    <div id="winter-charge-recs" style="font-size:0.75rem;line-height:2;color:#99b8cc;"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PAGE: HISTORIE -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="page" id="page-history">
+
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-head">
+      <div class="card-title">Monatsdaten eingeben</div>
+      <div class="card-desc">Zählerstände oder Produktionswerte manuell erfassen</div>
+    </div>
+    <div class="hist-input-row">
+      <input class="hist-input" id="hist-month" type="month" value="2025-05">
+      <input class="hist-input" id="hist-prod" placeholder="Produktion kWh" type="number">
+      <input class="hist-input" id="hist-feed" placeholder="Einspeisung kWh" type="number">
+      <input class="hist-input" id="hist-buy" placeholder="Bezug kWh" type="number">
+      <input class="hist-input" id="hist-cost" placeholder="Stromkosten €" type="number">
+      <button class="hist-btn primary" onclick="addHistoryEntry()">+ Speichern</button>
+    </div>
+  </div>
+
+  <div class="chart-grid-equal">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Monatliche Produktion</div>
+        <div class="card-desc">Eingetragene & prognostizierte Werte</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-hist-prod" style="max-height:200px;"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Kosten & Erlöse</div>
+        <div class="card-desc">Netzbezugskosten vs. Einspeiseerlöse</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-hist-costs" style="max-height:200px;"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <div class="card-head">
+      <div class="card-title">Jahresübersicht</div>
+      <div class="card-desc">Alle eingetragenen Monate</div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="price-table" id="history-table">
+        <thead><tr><th>Monat</th><th>Produktion</th><th>Einspeisung</th><th>Netzbezug</th><th>Eigenverbrauch</th><th>Kosten/Erlöse</th></tr></thead>
+        <tbody id="history-tbody"><tr><td colspan="6" style="color:var(--muted);padding:20px;text-align:center;">Noch keine Daten. Gib oben deine Monatswerte ein.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PAGE: WIRTSCHAFTLICHKEIT -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="page" id="page-economics">
+
+  <div class="chart-grid-equal">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Amortisation</div>
+        <div class="card-desc">Investition vs. kumulierter Ertrag</div>
+      </div>
+      <div style="margin:16px 0;">
+        <div class="econ-big" id="econ-invested" style="color:var(--red);">28.000 €</div>
+        <div style="font-size:0.65rem;color:var(--muted);">Investition</div>
+        <div class="amort-bar"><div class="amort-fill" id="amort-fill" style="width:0%;"><div class="amort-label" id="amort-label">0%</div></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:var(--muted);">
+          <span>Start</span><span id="amort-year-display">Amortisation in — Jahren</span>
+        </div>
+      </div>
+      <div style="margin-top:16px;">
+        <div class="prog-row">
+          <div class="prog-top"><span class="prog-label">Kumulierter Ertrag (Schätzung)</span><span class="prog-val" style="color:var(--green)" id="cumulative-return">—</span></div>
+        </div>
+        <div class="prog-row">
+          <div class="prog-top"><span class="prog-label">Jährlicher Stromkostenvorteil</span><span class="prog-val" style="color:var(--cyan)" id="annual-saving">—</span></div>
+        </div>
+        <div class="prog-row">
+          <div class="prog-top"><span class="prog-label">Einspeiseerlös p.a.</span><span class="prog-val" style="color:var(--amber)" id="annual-feed-income">—</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">20-Jahres-Projektion</div>
+        <div class="card-desc">Kumulierter Ertrag inkl. 0,5%/Jahr Degradation</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-projection" style="max-height:220px;"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px;">
+    <div class="card-head">
+      <div class="card-title">Wirtschaftlichkeitsdetails</div>
+      <div class="card-desc">Aufschlüsselung aller Ertrags- und Kostenkomponenten</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:12px;" id="econ-detail-grid">
+      <!-- filled by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PAGE: KI-BERATER -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="page" id="page-ai">
+  <div class="ai-wrap">
+    <div class="ai-top">
+      <div class="ai-info">
+        <div class="ai-orb">🧠</div>
+        <div>
+          <div style="font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:1rem;">KI-Energieberater</div>
+          <div style="font-size:0.62rem;color:var(--muted);">Claude AI · analysiert Wetter, Preise & deine Anlage</div>
+        </div>
+      </div>
+    </div>
+    <div class="ai-chips">
+      <div class="ai-chip active" data-mode="general" onclick="aiAdvice('general',this)">📊 Gesamtanalyse</div>
+      <div class="ai-chip" data-mode="winter" onclick="aiAdvice('winter',this)">❄️ Winterstrategie</div>
+      <div class="ai-chip" data-mode="heatpump" onclick="aiAdvice('heatpump',this)">🌡️ Wärmepumpe</div>
+      <div class="ai-chip" data-mode="car" onclick="aiAdvice('car',this)">🚗 E-Auto laden</div>
+      <div class="ai-chip" data-mode="battery" onclick="aiAdvice('battery',this)">🔋 Speicherstrategie</div>
+      <div class="ai-chip" data-mode="feed" onclick="aiAdvice('feed',this)">📤 Einspeisung vs. Eigenverbrauch</div>
+      <div class="ai-chip" data-mode="economics" onclick="aiAdvice('economics',this)">💰 Wirtschaftlichkeit</div>
+      <div class="ai-chip" data-mode="co2" onclick="aiAdvice('co2',this)">🌱 CO₂ optimieren</div>
+    </div>
+    <div id="ai-output"><div class="ai-spin"><div class="spin-ring"></div>Lade Wetterdaten vor erster Analyse …</div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PAGE: BENACHRICHTIGUNGEN -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="page" id="page-notifications">
+  <div class="chart-grid-equal">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Aktuelle Alerts</div>
+        <div class="card-desc">Preis- und Produktionsbenachrichtigungen</div>
+      </div>
+      <div class="notif-list" id="notif-list">
+        <div style="font-size:0.72rem;color:var(--muted);padding:12px 0;">Keine Alerts — Daten werden geladen …</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Alert-Einstellungen</div>
+        <div class="card-desc">Schwellenwerte für Push-Benachrichtigungen</div>
+      </div>
+      <div>
+        <div class="notif-setting">
+          <div class="ns-info">
+            <div class="ns-title">🟢 Günstige Stunde</div>
+            <div class="ns-desc">Alert wenn Spotpreis unter <input id="thresh-cheap" type="number" value="8" style="width:45px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:2px 6px;font-family:'Space Mono',monospace;font-size:0.65rem;"> ct/kWh fällt</div>
+          </div>
+          <div class="toggle on" id="tog-cheap" onclick="toggleSetting(this)"></div>
+        </div>
+        <div class="notif-setting">
+          <div class="ns-info">
+            <div class="ns-title">🔴 Teurer Strom</div>
+            <div class="ns-desc">Alert wenn Preis über <input id="thresh-exp" type="number" value="25" style="width:45px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:2px 6px;font-family:'Space Mono',monospace;font-size:0.65rem;"> ct/kWh steigt</div>
+          </div>
+          <div class="toggle on" id="tog-exp" onclick="toggleSetting(this)"></div>
+        </div>
+        <div class="notif-setting">
+          <div class="ns-info">
+            <div class="ns-title">☁️ Schlechtwetterwarnung</div>
+            <div class="ns-desc">Alert bei &gt;4 Tagen bewölkt in Folge</div>
+          </div>
+          <div class="toggle on" id="tog-weather" onclick="toggleSetting(this)"></div>
+        </div>
+        <div class="notif-setting">
+          <div class="ns-info">
+            <div class="ns-title">🌡️ Frostalarm</div>
+            <div class="ns-desc">Alert wenn Nachttemperatur unter -5°C fällt</div>
+          </div>
+          <div class="toggle on" id="tog-frost" onclick="toggleSetting(this)"></div>
+        </div>
+        <div class="notif-setting">
+          <div class="ns-info">
+            <div class="ns-title">⚡ Einspeisung lohnt sich</div>
+            <div class="ns-desc">Wenn Spotpreis > Einspeisevergütung: Verbrauch verschieben</div>
+          </div>
+          <div class="toggle" id="tog-feed" onclick="toggleSetting(this)"></div>
+        </div>
+        <div style="margin-top:16px;">
+          <button class="cfg-btn" onclick="requestNotifyPermission()" style="width:100%;">🔔 Browser-Benachrichtigungen aktivieren</button>
+          <div id="notif-perm-status" style="font-size:0.65rem;color:var(--muted);margin-top:8px;text-align:center;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONFIG & STATE
+// ═══════════════════════════════════════════════════════════════
+const CFG = {
+  lat: 48.1351, lon: 11.5820,
+  feedRate: 8.1,       // ct/kWh Einspeisevergütung
+  installCost: 28000,  // €
+  since: '2024-01',    // Inbetriebnahme
+  pvKwp: 18,
+  storageKwh: 15,
+  annualConsumption: 9500,
+  ewFactor: 0.88,      // Ost-West Abschlag
+};
+
+let weatherData = null;
+let priceData = [];
+let historyData = JSON.parse(localStorage.getItem('sf_history') || '[]');
+let charts = {};
+let alerts = [];
+let notifyEnabled = false;
+
+// ═══════════════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const pages = ['overview','market','winter','history','economics','ai','notifications'];
+    t.classList.toggle('active', pages[i] === tab);
+  });
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const pg = document.getElementById('page-' + tab);
+  if (pg) { pg.classList.add('active'); pg.classList.add('fade-in'); }
+  if (tab === 'economics') renderEconomics();
+  if (tab === 'history') renderHistoryChart();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════════
+function estPV(rad_wh_m2, cloudcover, temp) {
+  const eff = 0.19;
+  const area = CFG.pvKwp * 1000 / (1000 * eff);
+  const tc = 1 - 0.004 * Math.max(0, temp - 25);
+  const cf = 1 - (cloudcover / 100) * 0.72;
+  return Math.max(0, (rad_wh_m2 / 1000) * area * eff * tc * cf * CFG.ewFactor);
+}
+function priceColor(ct) { return ct < 8 ? 'var(--green)' : ct < 20 ? 'var(--amber)' : 'var(--red)'; }
+function priceBadge(ct) {
+  if (ct < 8) return '<span class="badge b-green">Sehr günstig</span>';
+  if (ct < 15) return '<span class="badge b-amber">Günstig</span>';
+  if (ct < 20) return '<span class="badge" style="background:rgba(255,171,0,0.08);color:#c8861a;">Mittel</span>';
+  return '<span class="badge b-red">Teuer</span>';
+}
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+function mkChart(id, config) { destroyChart(id); charts[id] = new Chart(document.getElementById(id).getContext('2d'), config); return charts[id]; }
+function gridOpts() {
+  return { x:{ticks:{color:'#3d5a70',font:{family:'Space Mono',size:9}},grid:{color:'rgba(26,38,54,0.6)'}}, y:{ticks:{color:'#3d5a70',font:{family:'Space Mono',size:9}},grid:{color:'rgba(26,38,54,0.6)'}} };
+}
+function legendOpts() { return { labels:{color:'#5a7a90',font:{family:'Space Mono',size:10},boxWidth:12} }; }
+
+// ═══════════════════════════════════════════════════════════════
+// FETCH WEATHER
+// ═══════════════════════════════════════════════════════════════
+async function fetchWeather() {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${CFG.lat}&longitude=${CFG.lon}`
+    + `&hourly=temperature_2m,cloudcover,shortwave_radiation`
+    + `&daily=shortwave_radiation_sum,temperature_2m_max,temperature_2m_min,cloudcover_mean,weathercode,precipitation_sum`
+    + `&forecast_days=7&timezone=Europe%2FBerlin`;
+  const r = await fetch(url);
+  return r.json();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FETCH PRICES (awattar fallback)
+// ═══════════════════════════════════════════════════════════════
+async function fetchPrices() {
+  try {
+    const now = Date.now();
+    const r = await fetch(`https://api.awattar.de/v1/marketdata?start=${now}&end=${now+86400000}`);
+    const d = await r.json();
+    if (d.data && d.data.length > 0) return d.data;
+  } catch(e) {}
+  return generateSimPrices();
+}
+
+function generateSimPrices() {
+  const base = [3.2,2.8,2.5,2.4,2.9,5.1,11.8,17.2,21.4,19.6,15.2,13.8,12.1,13.4,15.8,18.9,22.3,24.1,20.5,16.4,12.7,9.2,6.8,4.9];
+  const now = new Date(); now.setMinutes(0,0,0);
+  return base.map((b,i) => ({
+    start_timestamp: now.getTime() + i*3600000,
+    marketprice: b + (Math.random()-0.5)*2.5
+  }));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TIBBER
+// ═══════════════════════════════════════════════════════════════
+async function loadTibber() {
+  const token = document.getElementById('tibber-token').value.trim();
+  const statusEl = document.getElementById('tibber-status');
+  if (!token) { statusEl.textContent = '⚠️ Bitte Token eingeben'; return; }
+  statusEl.textContent = 'Verbinde …';
+  statusEl.style.color = 'var(--muted)';
+  try {
+    const q = `{ viewer { homes { currentSubscription { priceInfo { today { total startsAt } } } } } }`;
+    const r = await fetch('https://api.tibber.com/v1-beta/gql', {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body: JSON.stringify({query: q})
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if (d.errors) throw new Error(d.errors[0]?.message || 'GraphQL Fehler');
+    const prices = d?.data?.viewer?.homes?.[0]?.currentSubscription?.priceInfo?.today;
+    if (prices && prices.length > 0) {
+      priceData = prices.map(p => ({ start_timestamp: new Date(p.startsAt).getTime(), marketprice: p.total * 100 }));
+      statusEl.textContent = `✅ Verbunden — ${prices.length} Stunden geladen`;
+      statusEl.style.color = 'var(--green)';
+      renderPriceCharts();
+      updatePriceKPIs();
+      generateAlerts();
+    } else {
+      statusEl.textContent = '❌ Keine Preisdaten — läuft dein Tibber-Vertrag?';
+      statusEl.style.color = 'var(--red)';
+    }
+  } catch(e) {
+    const isCors = e.message.includes('Load failed') || e.message.includes('Failed to fetch') || e.message.includes('NetworkError');
+    if (isCors) {
+      statusEl.innerHTML = '⚠️ CORS-Fehler: Tibber-API nur von einem Webserver nutzbar (nicht lokal). <a href="https://developer.tibber.com/explorer" target="_blank" style="color:var(--cyan)">Token im Tibber-Explorer testen →</a>';
+    } else {
+      statusEl.textContent = '❌ ' + e.message;
+    }
+    statusEl.style.color = 'var(--amber)';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER OVERVIEW CHARTS
+// ═══════════════════════════════════════════════════════════════
+function renderOverview() {
+  if (!weatherData) return;
+  const d = weatherData.daily;
+  const labels = d.time.map(t => { const dt=new Date(t); return dt.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}); });
+
+  const production = d.shortwave_radiation_sum.map((r,i) => estPV(r*1000/24*7, d.cloudcover_mean[i]||30, d.temperature_2m_max[i]||15).toFixed(1));
+  const dailyCons = (CFG.annualConsumption/365).toFixed(1);
+  const cons = new Array(7).fill(dailyCons);
+
+  // Solar chart
+  mkChart('chart-solar', {
+    type:'bar', data:{
+      labels,
+      datasets:[
+        {label:'PV-Produktion kWh',data:production,backgroundColor:'rgba(255,171,0,0.65)',borderColor:'#ffab00',borderWidth:1,borderRadius:5},
+        {label:'Tagesverbrauch kWh',data:cons,type:'line',borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,0.06)',borderWidth:2,pointRadius:4,pointBackgroundColor:'#00e5ff',tension:0.4}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:legendOpts()},scales:gridOpts()}
+  });
+
+  // Feed vs self-consumption
+  const feedIn = production.map(p => Math.max(0, p - dailyCons/2).toFixed(1));
+  const selfUse = production.map((p,i) => Math.min(p, dailyCons/2).toFixed(1));
+  mkChart('chart-feed', {
+    type:'bar', data:{
+      labels,
+      datasets:[
+        {label:'Eigenverbrauch',data:selfUse,backgroundColor:'rgba(0,230,118,0.6)',borderRadius:4},
+        {label:'Einspeisung',data:feedIn,backgroundColor:'rgba(255,171,0,0.5)',borderRadius:4}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:legendOpts()},scales:{...gridOpts(),x:{...gridOpts().x,stacked:false}}}
+  });
+
+  // Weather chart
+  mkChart('chart-weather', {
+    type:'bar', data:{
+      labels,
+      datasets:[
+        {label:'Bewölkung %',data:d.cloudcover_mean,backgroundColor:'rgba(90,122,144,0.4)',borderRadius:4,yAxisID:'y'},
+        {label:'Temp max °C',data:d.temperature_2m_max,type:'line',borderColor:'#ff6b6b',backgroundColor:'rgba(255,107,107,0.1)',borderWidth:2,pointRadius:3,tension:0.4,yAxisID:'y2'}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:legendOpts()},scales:{
+      x:{...gridOpts().x},
+      y:{...gridOpts().y,position:'left',title:{display:true,text:'%',color:'#3d5a70'}},
+      y2:{...gridOpts().y,position:'right',title:{display:true,text:'°C',color:'#3d5a70'},grid:{display:false}}
+    }}
+  });
+
+  // KPIs
+  const today = parseFloat(production[0]);
+  const weekSum = production.reduce((a,b)=>a+parseFloat(b),0);
+  const annualEst = Math.round(CFG.pvKwp * 870 * CFG.ewFactor);
+  const deficit = Math.max(0, CFG.annualConsumption/365 - today - CFG.storageKwh*0.7);
+
+  document.getElementById('kpi-today').textContent = today.toFixed(1);
+  document.getElementById('kpi-today-sub').textContent = d.cloudcover_mean[0] < 30 ? '☀️ Sonnig' : d.cloudcover_mean[0] < 65 ? '⛅ Wechselhaft' : '☁️ Bewölkt';
+  document.getElementById('kpi-week').textContent = weekSum.toFixed(0);
+  document.getElementById('kpi-week-sub').textContent = `Ø ${(weekSum/7).toFixed(1)} kWh/Tag`;
+  document.getElementById('kpi-buy').textContent = deficit.toFixed(1);
+  document.getElementById('kpi-buy-sub').textContent = deficit > 5 ? '⚠️ Zukauf sinnvoll' : '✅ Eigenversorgung OK';
+  document.getElementById('annual-est').textContent = annualEst.toLocaleString('de-DE') + ' kWh';
+  document.getElementById('annual-bar').style.width = Math.min(100, Math.round(annualEst/CFG.annualConsumption*100)) + '%';
+  document.getElementById('annual-coverage').textContent = `Deckungsgrad: ca. ${Math.round(annualEst/CFG.annualConsumption*100)}% des Jahresbedarfs`;
+  document.getElementById('feed-rate-display').textContent = CFG.feedRate.toString().replace('.',',');
+
+  // CO2 estimate
+  const co2 = 350 + Math.round(Math.random()*80 - 40);
+  document.getElementById('kpi-co2').textContent = co2;
+  document.getElementById('kpi-co2-sub').textContent = co2 < 350 ? '🟢 Gut (viel Erneuerbarer)' : '🟡 Durchschnitt';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PRICE CHARTS
+// ═══════════════════════════════════════════════════════════════
+function renderPriceCharts() {
+  if (!priceData.length) return;
+
+  const labels = priceData.map(p => { const h=new Date(p.start_timestamp).getHours(); return h+':00'; });
+  const vals = priceData.map(p => (p.marketprice/10).toFixed(2));
+  const colors = vals.map(v => v < 8 ? 'rgba(0,230,118,0.65)' : v < 20 ? 'rgba(255,171,0,0.65)' : 'rgba(255,23,68,0.65)');
+  const feedLine = new Array(vals.length).fill(CFG.feedRate);
+
+  mkChart('chart-prices-hourly', {
+    type:'bar', data:{labels, datasets:[{label:'Spotpreis ct/kWh',data:vals,backgroundColor:colors,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:gridOpts()}
+  });
+
+  mkChart('chart-feed-vs-spot', {
+    type:'line', data:{
+      labels,
+      datasets:[
+        {label:'Spotpreis ct/kWh',data:vals,borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,0.06)',borderWidth:2,tension:0.4,fill:true,pointRadius:0},
+        {label:`Einspeiseverg. ${CFG.feedRate} ct`,data:feedLine,borderColor:'#ffab00',borderWidth:2,borderDash:[5,5],pointRadius:0}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:legendOpts()},scales:gridOpts()}
+  });
+
+  // Load windows table
+  const sorted = [...priceData].sort((a,b)=>a.marketprice-b.marketprice).slice(0,8);
+  const tbody = document.getElementById('load-windows-tbody');
+  tbody.innerHTML = '';
+  sorted.forEach(p => {
+    const ct = (p.marketprice/10).toFixed(1);
+    const h = new Date(p.start_timestamp);
+    const timeStr = h.getHours().toString().padStart(2,'0')+':00–'+((h.getHours()+1)%24).toString().padStart(2,'0')+':00';
+    const rec = ct < 8 ? '<span class="rec-chip" style="background:rgba(0,230,118,0.1);color:var(--green)">🔋 Speicher + Auto</span>'
+              : ct < 15 ? '<span class="rec-chip" style="background:rgba(255,171,0,0.1);color:var(--amber)">🌡️ Wärmepumpe</span>' : '';
+    tbody.innerHTML += `<tr><td>${timeStr}</td><td><b style="color:${priceColor(ct)}">${ct}</b></td><td>${priceBadge(ct)}</td><td>${rec}</td></tr>`;
+  });
+}
+
+function updatePriceKPIs() {
+  if (!priceData.length) return;
+  const vals = priceData.map(p=>p.marketprice/10);
+  const minP = Math.min(...vals), maxP = Math.max(...vals), avgP = vals.reduce((a,b)=>a+b,0)/vals.length;
+  const cheapH = vals.filter(v=>v<10).length;
+
+  document.getElementById('price-min').textContent = minP.toFixed(1);
+  document.getElementById('price-max').textContent = maxP.toFixed(1);
+  document.getElementById('price-avg').textContent = avgP.toFixed(1);
+  document.getElementById('price-cheap-h').textContent = cheapH;
+
+  const idxMin = vals.indexOf(minP), idxMax = vals.indexOf(maxP);
+  document.getElementById('price-min-time').textContent = idxMin+':00 Uhr';
+  document.getElementById('price-max-time').textContent = idxMax+':00 Uhr';
+
+  const now = Date.now();
+  const cur = priceData.find(p=>p.start_timestamp<=now&&p.start_timestamp+3600000>now)||priceData[0];
+  const ct = (cur.marketprice/10).toFixed(1);
+  document.getElementById('kpi-price').textContent = ct;
+  document.getElementById('kpi-price-sub').textContent = ct<8?'🟢 Jetzt laden!':ct<20?'🟡 Normal':'🔴 Teuer – meiden';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// WINTER MODULE
+// ═══════════════════════════════════════════════════════════════
+const MONTHLY_PV = [15,30,65,110,140,150,145,130,100,60,20,10]; // kWh/kWp Ø München
+const MONTHLY_HDD = [600,520,380,220,80,20,5,10,60,220,440,580]; // Heizgradtage
+const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+
+function renderWinter() {
+  const pvMonthly = MONTHLY_PV.map(m => (m * CFG.pvKwp * CFG.ewFactor).toFixed(0));
+  const heatMonthly = MONTHLY_HDD.map(h => Math.round(h * CFG.annualConsumption * 0.37 / 3500)); // rough WP kWh/month
+
+  mkChart('chart-annual-pv', {
+    type:'bar', data:{
+      labels: MONTHS,
+      datasets:[{label:'PV kWh',data:pvMonthly,backgroundColor:MONTHS.map((_,i)=>i>=10||i<=1?'rgba(90,122,144,0.5)':'rgba(255,171,0,0.65)'),borderRadius:4}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:gridOpts()}
+  });
+
+  mkChart('chart-heat-vs-pv', {
+    type:'bar', data:{
+      labels: MONTHS,
+      datasets:[
+        {label:'Heizstrom (WP) kWh',data:heatMonthly,backgroundColor:'rgba(255,107,107,0.5)',borderRadius:4},
+        {label:'PV-Ertrag kWh',data:pvMonthly,backgroundColor:'rgba(0,230,118,0.4)',borderRadius:4}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:legendOpts()},scales:gridOpts()}
+  });
+
+  // Month cards (winter months)
+  const winterMonths = [9,10,11,0,1,2]; // Oct-Mar
+  const grid = document.getElementById('winter-months-grid');
+  grid.innerHTML = '';
+  winterMonths.forEach(i => {
+    const pv = parseInt(pvMonthly[i]);
+    const heat = heatMonthly[i];
+    const deficit = Math.max(0, heat - pv);
+    const color = deficit > 200 ? 'var(--red)' : deficit > 50 ? 'var(--amber)' : 'var(--green)';
+    grid.innerHTML += `
+      <div class="month-card">
+        <div class="month-name" style="color:${color}">${MONTHS[i]}</div>
+        <div class="month-stat"><span class="month-stat-label">PV-Ertrag</span><span style="color:var(--amber)">${pv} kWh</span></div>
+        <div class="month-stat"><span class="month-stat-label">Heizstrom (WP)</span><span style="color:var(--red)">${heat} kWh</span></div>
+        <div class="month-stat"><span class="month-stat-label">Netzbezug nötig</span><span style="color:${color};font-weight:700">${deficit} kWh</span></div>
+        <div class="month-bar"><div class="month-bar-fill" style="width:${Math.min(100,pv/heat*100).toFixed(0)}%;background:${color};"></div></div>
+      </div>`;
+  });
+
+  // Alert
+  const totalWinterDeficit = winterMonths.reduce((s,i) => s + Math.max(0, heatMonthly[i] - parseInt(pvMonthly[i])), 0);
+  document.getElementById('winter-alert-text').textContent =
+    `Winter-Analyse: Geschätzter Netzbezug für Wärmepumpe Okt–Mär: ${totalWinterDeficit} kWh. `
+    + `Empfehlung: Speicher täglich bis 21:00 Uhr auf 80% laden wenn Spotpreis unter ${CFG.feedRate + 4} ct/kWh. `
+    + `Wärmepumpe bevorzugt 01:00–06:00 Uhr laufen lassen (günstigste Stunden).`;
+
+  // Charge recs
+  document.getElementById('winter-charge-recs').innerHTML =
+    `<b style="color:var(--cyan)">Strategie für Heizperiode (Okt–März):</b><br><br>`
+    + `🔋 <b>Speicher-Ladezeit:</b> Täglich 22:00–05:00 Uhr (typisch günstigste Spotpreisphase)<br>`
+    + `🌡️ <b>Wärmepumpe:</b> Nacht-Puffer aufbauen — WP läuft 01:00–06:00 aus Speicher<br>`
+    + `🚗 <b>E-Auto:</b> Laden 02:00–05:00 Uhr (meist Tagesminimum)<br>`
+    + `📦 <b>Speicher-Reserve:</b> Immer 30% Reserve für morgendliche WP-Anlaufphase halten<br>`
+    + `⚡ <b>Einspeisung pausieren:</b> Wenn Spotpreis &lt; ${CFG.feedRate} ct → besser Eigenverbrauch steigern<br>`
+    + `❄️ <b>Frostalarm:</b> Bei &lt;-5°C Speicher auf 90% vorhalten (WP hat höheren Stromverbrauch)`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ECONOMICS
+// ═══════════════════════════════════════════════════════════════
+function renderEconomics() {
+  const annualPV = Math.round(CFG.pvKwp * 870 * CFG.ewFactor);
+  const selfUseRatio = 0.62;
+  const selfUseKwh = annualPV * selfUseRatio;
+  const feedKwh = annualPV * (1-selfUseRatio);
+  const gridPrice = 0.32; // €/kWh avoided
+  const annualSaving = selfUseKwh * gridPrice;
+  const annualFeedIncome = feedKwh * (CFG.feedRate/100);
+  const annualTotal = annualSaving + annualFeedIncome;
+
+  // Years since install
+  const [sy,sm] = CFG.since.split('-').map(Number);
+  const now = new Date();
+  const yearsOp = ((now.getFullYear()-sy)*12+(now.getMonth()+1-sm))/12;
+  const cumReturn = annualTotal * yearsOp;
+  const amortYears = CFG.installCost / annualTotal;
+  const pct = Math.min(100, (cumReturn/CFG.installCost*100)).toFixed(1);
+
+  document.getElementById('econ-invested').textContent = CFG.installCost.toLocaleString('de-DE') + ' €';
+  document.getElementById('amort-fill').style.width = pct + '%';
+  document.getElementById('amort-label').textContent = pct + '%';
+  document.getElementById('amort-year-display').textContent = `Amortisation in ca. ${amortYears.toFixed(1)} Jahren`;
+  document.getElementById('cumulative-return').textContent = cumReturn.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+  document.getElementById('annual-saving').textContent = annualSaving.toLocaleString('de-DE',{style:'currency',currency:'EUR'})+' /Jahr';
+  document.getElementById('annual-feed-income').textContent = annualFeedIncome.toLocaleString('de-DE',{style:'currency',currency:'EUR'})+' /Jahr';
+
+  // Detail grid
+  const details = [
+    {label:'PV-Jahresertrag',val:annualPV.toLocaleString('de-DE')+' kWh',color:'var(--amber)'},
+    {label:'Eigenverbrauch',val:selfUseKwh.toFixed(0)+' kWh',color:'var(--green)'},
+    {label:'Einspeisung',val:feedKwh.toFixed(0)+' kWh',color:'var(--cyan)'},
+    {label:'Ges. Jahresertrag',val:annualTotal.toLocaleString('de-DE',{style:'currency',currency:'EUR'}),color:'var(--violet)'},
+  ];
+  document.getElementById('econ-detail-grid').innerHTML = details.map(d=>
+    `<div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;">
+      <div style="font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px;">${d.label}</div>
+      <div style="font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:1.3rem;color:${d.color};">${d.val}</div>
+    </div>`).join('');
+
+  // Projection chart
+  const projLabels = Array.from({length:21},(_,i)=>sy+i);
+  let cum = 0;
+  const projData = projLabels.map((yr,i) => {
+    const degradation = Math.pow(0.995, i);
+    cum += annualTotal * degradation;
+    return cum.toFixed(0);
+  });
+  const breakEvenLine = new Array(21).fill(CFG.installCost);
+
+  mkChart('chart-projection',{
+    type:'line', data:{
+      labels: projLabels,
+      datasets:[
+        {label:'Kum. Ertrag €',data:projData,borderColor:'var(--green)',backgroundColor:'rgba(0,230,118,0.06)',borderWidth:2,fill:true,tension:0.3,pointRadius:0},
+        {label:'Investition €',data:breakEvenLine,borderColor:'var(--red)',borderWidth:2,borderDash:[6,4],pointRadius:0}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:legendOpts()},scales:gridOpts()}
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════════════════════
+function addHistoryEntry() {
+  const month = document.getElementById('hist-month').value;
+  const prod = parseFloat(document.getElementById('hist-prod').value)||0;
+  const feed = parseFloat(document.getElementById('hist-feed').value)||0;
+  const buy  = parseFloat(document.getElementById('hist-buy').value)||0;
+  const cost = parseFloat(document.getElementById('hist-cost').value)||0;
+  if (!month) return;
+  historyData = historyData.filter(h=>h.month!==month);
+  historyData.push({month,prod,feed,buy,cost});
+  historyData.sort((a,b)=>a.month.localeCompare(b.month));
+  localStorage.setItem('sf_history', JSON.stringify(historyData));
+  renderHistoryChart();
+  renderHistoryTable();
+}
+
+function renderHistoryChart() {
+  if (!historyData.length) return;
+  const labels = historyData.map(h=>h.month);
+  const prods = historyData.map(h=>h.prod);
+  const feedArr = historyData.map(h=>h.feed);
+  const buys = historyData.map(h=>h.buy);
+  const costs = historyData.map(h=>h.cost);
+  const income = historyData.map(h=>((h.feed*(CFG.feedRate/100))).toFixed(2));
+
+  mkChart('chart-hist-prod',{
+    type:'bar', data:{
+      labels,
+      datasets:[
+        {label:'Produktion kWh',data:prods,backgroundColor:'rgba(255,171,0,0.6)',borderRadius:4},
+        {label:'Einspeisung kWh',data:feedArr,backgroundColor:'rgba(0,229,255,0.4)',borderRadius:4}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:legendOpts()},scales:gridOpts()}
+  });
+  mkChart('chart-hist-costs',{
+    type:'bar', data:{
+      labels,
+      datasets:[
+        {label:'Kosten Netzbezug €',data:costs,backgroundColor:'rgba(255,23,68,0.5)',borderRadius:4},
+        {label:'Einspeiseerlös €',data:income,backgroundColor:'rgba(0,230,118,0.5)',borderRadius:4}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:legendOpts()},scales:gridOpts()}
+  });
+  renderHistoryTable();
+}
+
+function renderHistoryTable() {
+  const tbody = document.getElementById('history-tbody');
+  if (!historyData.length) { tbody.innerHTML='<tr><td colspan="6" style="color:var(--muted);padding:20px;text-align:center;">Noch keine Daten eingetragen.</td></tr>'; return; }
+  tbody.innerHTML = historyData.map(h => {
+    const self = (h.prod - h.feed).toFixed(0);
+    const income = (h.feed*(CFG.feedRate/100)).toFixed(2);
+    const net = (parseFloat(income)-h.cost).toFixed(2);
+    const netColor = net>=0?'var(--green)':'var(--red)';
+    return `<tr>
+      <td>${h.month}</td>
+      <td style="color:var(--amber)">${h.prod} kWh</td>
+      <td style="color:var(--cyan)">${h.feed} kWh</td>
+      <td style="color:var(--red)">${h.buy} kWh</td>
+      <td style="color:var(--green)">${self} kWh</td>
+      <td style="color:${netColor};font-weight:700">${net>=0?'+':''}${net} €</td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ALERTS / NOTIFICATIONS
+// ═══════════════════════════════════════════════════════════════
+function generateAlerts() {
+  alerts = [];
+  const threshCheap = parseFloat(document.getElementById('thresh-cheap').value)||8;
+  const threshExp = parseFloat(document.getElementById('thresh-exp').value)||25;
+
+  if (priceData.length) {
+    const now = Date.now();
+    const cur = priceData.find(p=>p.start_timestamp<=now&&p.start_timestamp+3600000>now)||priceData[0];
+    const ct = cur.marketprice/10;
+    const cheapSlots = priceData.filter(p=>p.marketprice/10<threshCheap);
+    const expSlots = priceData.filter(p=>p.marketprice/10>threshExp);
+
+    if (ct < threshCheap) {
+      alerts.push({ico:'🟢',title:`Günstiger Strom: ${ct.toFixed(1)} ct/kWh jetzt!`,time:'Jetzt',badge:'b-green',unread:true});
+    }
+    if (cheapSlots.length > 0) {
+      const next = cheapSlots[0];
+      const h = new Date(next.start_timestamp).getHours();
+      alerts.push({ico:'🔋',title:`Beste Ladestunde heute: ${h}:00 Uhr (${(next.marketprice/10).toFixed(1)} ct)`,time:'Heute',badge:'b-green',unread:false});
+    }
+    if (expSlots.length > 0) {
+      alerts.push({ico:'🔴',title:`Teure Stunden heute: ${expSlots.length}h über ${threshExp} ct/kWh`,time:'Heute',badge:'b-red',unread:true});
+    }
+  }
+
+  if (weatherData) {
+    const cc = weatherData.daily.cloudcover_mean;
+    const heavyClouds = cc.filter(c=>c>80).length;
+    if (heavyClouds >= 4) {
+      alerts.push({ico:'☁️',title:`Schlechtwetterwarnung: ${heavyClouds} von 7 Tagen stark bewölkt`,time:'7-Tage-Vorschau',badge:'b-amber',unread:true});
+    }
+    const temps = weatherData.daily.temperature_2m_min;
+    const frost = temps.some(t=>t<-5);
+    if (frost) alerts.push({ico:'🧊',title:'Frostalarm: Temperaturen unter -5°C erwartet',time:'Kommende Tage',badge:'b-red',unread:true});
+  }
+
+  if (!alerts.length) alerts.push({ico:'✅',title:'Keine Alerts — alles im grünen Bereich',time:'Jetzt',badge:'b-green',unread:false});
+
+  renderAlerts();
+
+  const hasUnread = alerts.some(a=>a.unread);
+  document.getElementById('notify-dot').style.display = hasUnread ? 'block' : 'none';
+  if (hasUnread && notifyEnabled) {
+    alerts.filter(a=>a.unread).forEach(a => {
+      new Notification('SolarFlow Pro', {body:a.title, icon:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">⚡</text></svg>'});
+    });
+  }
+}
+
+function renderAlerts() {
+  const list = document.getElementById('notif-list');
+  list.innerHTML = alerts.map(a=>`
+    <div class="notif-item ${a.unread?'unread':''}">
+      <div class="notif-ico">${a.ico}</div>
+      <div class="notif-body">
+        <div class="notif-title">${a.title}</div>
+        <div class="notif-time">${a.time}</div>
+      </div>
+      <span class="badge ${a.badge} notif-badge">${a.unread?'NEU':'Gelesen'}</span>
+    </div>`).join('');
+}
+
+function toggleSetting(el) { el.classList.toggle('on'); }
+
+async function requestNotifyPermission() {
+  if (!('Notification' in window)) { document.getElementById('notif-perm-status').textContent='Browser unterstützt keine Benachrichtigungen.'; return; }
+  const perm = await Notification.requestPermission();
+  notifyEnabled = perm === 'granted';
+  document.getElementById('notif-perm-status').textContent = perm==='granted'?'✅ Benachrichtigungen aktiviert':'❌ Berechtigung verweigert';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AI ADVISOR
+// ═══════════════════════════════════════════════════════════════
+async function aiAdvice(mode, el) {
+  document.querySelectorAll('.ai-chip').forEach(c=>c.classList.remove('active'));
+  if (el) el.classList.add('active');
+  const out = document.getElementById('ai-output');
+  out.innerHTML = '<div class="ai-spin"><div class="spin-ring"></div>Claude analysiert deine Energiedaten …</div>';
+
+  const weatherSummary = weatherData ? `
+Wetter heute: ${(weatherData.daily.cloudcover_mean[0]||30).toFixed(0)}% Bewölkung, ${(weatherData.daily.temperature_2m_max[0]||15).toFixed(1)}°C
+Solar heute: ${document.getElementById('kpi-today').textContent} kWh, 7 Tage: ${document.getElementById('kpi-week').textContent} kWh
+Bewölkungsverteilung 7 Tage: ${weatherData.daily.cloudcover_mean.join(', ')}%
+Temperaturen max: ${weatherData.daily.temperature_2m_max.join(', ')}°C` : 'Keine Wetterdaten';
+
+  const priceSummary = priceData.length ?
+    `Aktueller Spotpreis: ${document.getElementById('kpi-price').textContent} ct/kWh, Tagesmin: ${document.getElementById('price-min').textContent} ct, Tagesmax: ${document.getElementById('price-max').textContent} ct`
+    : 'Spotpreise: Nicht geladen';
+
+  const prompts = {
+    general:`Erstelle eine kompakte Tages- und Wochenanalyse. Konkrete Handlungsempfehlungen für heute: Wann laden, wann einspeisen, wann Wärmepumpe laufen lassen?`,
+    winter:`Analysiere die Winterstrategie ausführlich. Wann Speicher befüllen? Wie Wärmepumpe nachts versorgen? Welche Spotpreis-Schwelle für Zukauf?`,
+    heatpump:`Optimiere den Wärmepumpen-Betrieb (3.500 kWh/Jahr, COP ~3,5). Konkrete Zeitfenster, Speicher-Reserve, Frostschutz-Strategie.`,
+    car:`Optimiere das E-Auto-Laden (2.000 kWh/Jahr). Ladefenster heute, Preis-Schwelle, Solar-first vs. Spot-first Strategie.`,
+    battery:`Erkläre die optimale Speicher-Strategie (15 kWh). Ladetiefe, Zyklen schonen, Winter vs. Sommer Strategie, Reserve für WP.`,
+    feed:`Analysiere Einspeisung vs. Eigenverbrauch. Einspeisevergütung ${CFG.feedRate} ct/kWh — wann lohnt welche Strategie? Konkrete Empfehlung für heute.`,
+    economics:`Bewerte die Wirtschaftlichkeit der Anlage. ROI, Amortisation, Tipps zur Optimierung des Ertrags.`,
+    co2:`Analysiere den CO₂-Fußabdruck. Wann ist Netzstrom besonders grün? Wie maximiere ich grünen Eigenverbrauch?`
+  };
+
+  const prompt = `Du bist ein Energieberater für PV-Anlagen in Deutschland. Antworte auf Deutsch, präzise, mit konkreten Zahlen. Max. 280 Wörter.
+
+Anlage: 18 kWp Ost-West, 15 kWh Speicher, Tibber Dynamiktarif
+Verbrauch: 4.000 kWh Haushalt + 3.500 kWh Wärmepumpe + 2.000 kWh E-Auto = 9.500 kWh/Jahr
+Einspeisevergütung: ${CFG.feedRate} ct/kWh
+${weatherSummary}
+${priceSummary}
+
+Aufgabe: ${prompts[mode]}`;
+
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})
+    });
+    const data = await r.json();
+    const text = data.content?.[0]?.text || 'Keine Antwort.';
+    out.innerHTML = text.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<b style="color:var(--text)">$1</b>');
+  } catch(e) {
+    out.innerHTML = '<span style="color:var(--muted)">KI nicht verfügbar (API-Key fehlt). Die Dashboard-Daten oben zeigen die wichtigsten Empfehlungen direkt.</span>';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════════
+function applyConfig() {
+  CFG.lat = parseFloat(document.getElementById('cfg-lat').value)||CFG.lat;
+  CFG.lon = parseFloat(document.getElementById('cfg-lon').value)||CFG.lon;
+  CFG.feedRate = parseFloat(document.getElementById('cfg-feed').value)||CFG.feedRate;
+  CFG.installCost = parseFloat(document.getElementById('cfg-cost').value)||CFG.installCost;
+  CFG.since = document.getElementById('cfg-since').value||CFG.since;
+  loadAll();
+}
+
+function useGPS() {
+  const btn = document.querySelector('.cfg-btn[onclick="useGPS()"]');
+  if (!navigator.geolocation) {
+    alert('GPS wird von diesem Browser nicht unterstützt. Bitte Koordinaten manuell eingeben.');
+    return;
+  }
+  if (btn) { btn.textContent = '📡 …'; btn.disabled = true; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      document.getElementById('cfg-lat').value = pos.coords.latitude.toFixed(4);
+      document.getElementById('cfg-lon').value = pos.coords.longitude.toFixed(4);
+      if (btn) { btn.textContent = '✅ GPS'; btn.disabled = false; setTimeout(()=>btn.textContent='GPS', 2000); }
+      applyConfig();
+    },
+    err => {
+      if (btn) { btn.textContent = 'GPS'; btn.disabled = false; }
+      const msgs = {
+        1: 'GPS-Zugriff verweigert. Bitte in den Browser-Einstellungen erlauben.',
+        2: 'Standort konnte nicht ermittelt werden. Koordinaten bitte manuell eingeben.',
+        3: 'GPS-Anfrage Timeout. Bitte erneut versuchen.'
+      };
+      alert(msgs[err.code] || 'GPS-Fehler: ' + err.message);
+    },
+    { timeout: 10000, maximumAge: 60000 }
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAIN LOAD
+// ═══════════════════════════════════════════════════════════════
+async function loadAll() {
+  document.getElementById('loader').style.display = 'flex';
+  try {
+    [weatherData, priceData] = await Promise.all([fetchWeather(), fetchPrices()]);
+    renderOverview();
+    renderPriceCharts();
+    updatePriceKPIs();
+    renderWinter();
+    renderHistoryChart();
+    generateAlerts();
+    aiAdvice('general', document.querySelector('.ai-chip[data-mode="general"]'));
+  } catch(e) { console.error(e); }
+  document.getElementById('loader').style.display = 'none';
+}
+
+// Init
+loadAll();
+</script>
+</body>
+</html>
